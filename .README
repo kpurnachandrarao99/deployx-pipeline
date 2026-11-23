@@ -1,0 +1,184 @@
+# DeployX – Notes API with PostgreSQL and Docker Compose
+
+## 1. Project Introduction
+
+DeployX is a containerized Notes API application built using Node.js, Express.js, and PostgreSQL.
+
+The application allows users to create and retrieve notes through REST API endpoints. Docker Compose manages the API and PostgreSQL database services.
+
+The PostgreSQL database uses a named Docker volume to persist data even when containers are stopped or recreated.
+
+## 2. Architecture Diagram
+
+```text
+Laptop
+  |
+  | localhost:3000
+  |
+  v
+Notes API (Node.js + Express)
+  |
+  | DATABASE_URL
+  |
+  v
+PostgreSQL (db:5432)
+  |
+  v
+postgres_data (Named Volume)
+```
+
+## 3. Explanation of Services
+
+### API Service
+
+- Built using Node.js and Express.js.
+- Runs inside a Docker container.
+- Exposes port 3000.
+- Provides REST API endpoints:
+  - GET `/health` – Checks API health.
+  - GET `/notes` – Retrieves all notes.
+  - POST `/notes` – Creates a new note.
+- Connects to PostgreSQL using the `DATABASE_URL` environment variable.
+
+### Database Service
+
+- Uses the official PostgreSQL 16 Docker image.
+- Database name: `notesdb`.
+- Database user: `notesuser`.
+- Internal port: `5432`.
+- Stores notes in the `notes` table.
+- Uses the `postgres_data` named volume for persistent storage.
+
+## 4. Three Startup Steps
+
+### Step 1: Navigate to the project directory
+
+```cmd
+cd D:\Codgen-Deploy-X-Project\deployx-pipeline
+```
+
+### Step 2: Build and start the services
+
+```cmd
+docker compose up --build -d
+```
+
+### Step 3: Verify the containers
+
+```cmd
+docker compose ps
+```
+
+Verify that both API and PostgreSQL containers are running and that the database is healthy.
+
+## 5. API Testing
+
+### Health Check
+
+```cmd
+curl http://localhost:3000/health
+```
+
+Expected response:
+
+```json
+{"status":"ok"}
+```
+
+### Create a Note (POST)
+
+```cmd
+curl -X POST http://localhost:3000/notes -H "Content-Type: application/json" -d "{\"text\":\"stored in postgres\"}"
+```
+
+Expected response:
+
+```json
+{
+  "id": 1,
+  "content": "stored in postgres",
+  "created_at": "2026-11-23T12:07:31.039Z"
+}
+```
+
+### Retrieve Notes (GET)
+
+```cmd
+curl http://localhost:3000/notes
+```
+
+Expected response:
+
+```json
+[
+  {
+    "id": 1,
+    "content": "stored in postgres",
+    "created_at": "2026-11-23T12:07:31.039Z"
+  }
+]
+```
+
+## 6. Answers to Q1 and Q2
+
+### Q1. What happens to the stored notes after running `docker compose down` and starting the application again?
+
+**Answer:**
+
+The stored notes remain in the database.
+
+The `docker compose down` command removes the containers and network but does not delete the named PostgreSQL volume.
+
+When the application starts again, PostgreSQL reconnects to the existing volume and the previously stored notes are available.
+
+### Q2. What happens to the stored notes after running `docker compose down -v` and starting the application again?
+
+**Answer:**
+
+The previously stored notes are permanently deleted because the `-v` option removes the named PostgreSQL volume.
+
+When the application starts again, PostgreSQL creates a fresh database with an empty notes table.
+
+## 7. Four Debugging Commands and Their Explanations
+
+### 1. Check container status
+
+```cmd
+docker compose ps
+```
+
+**Purpose:** Displays the status of API and PostgreSQL containers. Helps identify stopped, restarting, or unhealthy containers.
+
+### 2. Check API logs
+
+```cmd
+docker compose logs api
+```
+
+**Purpose:** Displays API logs, including application startup messages, database connection errors, and runtime errors.
+
+### 3. Check database logs
+
+```cmd
+docker compose logs db
+```
+
+**Purpose:** Displays PostgreSQL logs. Helps identify database startup problems, authentication failures, and connection issues.
+
+### 4. Check stored database records
+
+```cmd
+docker compose exec db psql -U notesuser -d notesdb -c "SELECT * FROM notes;"
+```
+
+**Purpose:** Executes an SQL query inside the PostgreSQL container to verify whether notes are successfully stored in the database.
+
+## Conclusion
+
+The DeployX Notes API application was successfully built and deployed using Docker Compose.
+
+The API successfully connects to PostgreSQL, creates notes, and retrieves stored notes.
+
+The PostgreSQL named volume ensures database persistence when containers are stopped or recreated.
+
+Both API and database services were verified successfully.

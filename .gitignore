@@ -1,5 +1,2 @@
-node_modules/
-**/node_modules/
 .env
-.env.*
-Postman*.exe
+node_modules/Postman (x64).exe
