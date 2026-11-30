@@ -2,19 +2,26 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");
-const app = require("../server");
+
+const { app, pool, initializeDatabase } = require("../server");
 
 let server;
 let createdContent;
 
 before(async () => {
+  // Create the notes table before running tests
+  await initializeDatabase();
+
+  // Start the test server
   server = app.listen(0);
 });
 
 after(async () => {
   if (server) {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve));
   }
+
+  await pool.end();
 });
 
 test("GET /health returns 200", async () => {
@@ -39,7 +46,7 @@ test("GET /notes returns the created note", async () => {
   assert.equal(response.status, 200);
 
   const found = response.body.some(
-    note => note.content === createdContent
+    (note) => note.content === createdContent
   );
 
   assert.equal(found, true);

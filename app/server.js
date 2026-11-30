@@ -6,7 +6,6 @@ const app = express();
 
 app.use(express.json());
 
-// PostgreSQL connection
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
@@ -77,5 +76,5 @@ if (require.main === module) {
     });
 }
 
+// Export app and database functions
 module.exports = { app, pool, initializeDatabase };
-module.exports = app;
