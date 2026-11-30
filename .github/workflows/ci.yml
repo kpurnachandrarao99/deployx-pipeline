@@ -1,22 +1,24 @@
 
-name: CI
+name: DeployX CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
-  test:
+  lint-and-test:
     runs-on: ubuntu-latest
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16
         env:
           POSTGRES_USER: notesuser
-          POSTGRES_PASSWORD: testpassword
+          POSTGRES_PASSWORD: notespassword
           POSTGRES_DB: notesdb
         ports:
           - 5432:5432
@@ -26,54 +28,29 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
+    env:
+      DATABASE_URL: postgres://notesuser:notespassword@localhost:5432/notesdb
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies
-        working-directory: app
         run: npm ci
 
       - name: Run ESLint
-        working-directory: app
         run: npm run lint
 
-      - name: Run API tests
-        working-directory: app
-        env:
-          DATABASE_URL: postgresql://notesuser:testpassword@localhost:5432/notesdb
+      - name: Run tests
         run: npm test
-
-  build-and-push:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v7
-        with:
-          context: ./app
-          push: true
-          tags: |
-            YOUR_USERNAME/deployx-api:${{ github.sha }}
-            YOUR_USERNAME/deployx-api:latest
