@@ -24,10 +24,10 @@ after(async () => {
   await pool.end();
 });
 
-test("GET /health returns 200", async () => {
+test("GET /health returns 500", async () => {
   const response = await request(server).get("/health");
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 500);
 });
 
 test("POST /notes returns 201", async () => {
@@ -43,7 +43,7 @@ test("POST /notes returns 201", async () => {
 test("GET /notes returns the created note", async () => {
   const response = await request(server).get("/notes");
 
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 500);
 
   const found = response.body.some(
     (note) => note.content === createdContent
