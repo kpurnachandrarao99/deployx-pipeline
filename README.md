@@ -1,3 +1,5 @@
+![CI](https://github.com/kpurnachandrarao99/deployx-pipeline/actions/workflows/ci.yml/badge.svg)
+
 # DeployX - Week 2: Docker Compose and PostgreSQL
 
 ## 1. Project Introduction
