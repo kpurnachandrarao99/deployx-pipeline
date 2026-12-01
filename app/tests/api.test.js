@@ -1,53 +1,42 @@
 
-const { test, before, after } = require("node:test");
-const assert = require("node:assert/strict");
-const request = require("supertest");
+const { test } = require('node:test');
+const assert = require('node:assert');
 
-const { app, pool, initializeDatabase } = require("../server");
+const API_URL = 'http://localhost:3000';
 
-let server;
-let createdContent;
+let createdNote;
 
-before(async () => {
-  // Create the notes table before running tests
-  await initializeDatabase();
+test('GET /health should return HTTP 200', async () => {
+    const response = await fetch(`${API_URL}/health`);
 
-  // Start the test server
-  server = app.listen(0);
+    assert.strictEqual(response.status, 200);
 });
 
-after(async () => {
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
-  }
+test('POST /notes should create a note', async () => {
+    const response = await fetch(`${API_URL}/notes`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            content: 'Automated test note'
+        })
+    });
 
-  await pool.end();
+    assert.strictEqual(response.status, 201);
+
+    createdNote = await response.json();
 });
 
-test("GET /health returns 500", async () => {
-  const response = await request(server).get("/health");
+test('GET /notes should return the created note', async () => {
+    const response = await fetch(`${API_URL}/notes`);
 
-  assert.equal(response.status, 500);
-});
+    assert.strictEqual(response.status, 200);
 
-test("POST /notes returns 201", async () => {
-  createdContent = "DeployX Week 3 test note";
+    const notes = await response.json();
 
-  const response = await request(server)
-    .post("/notes")
-    .send({ content: createdContent });
-
-  assert.equal(response.status, 201);
-});
-
-test("GET /notes returns the created note", async () => {
-  const response = await request(server).get("/notes");
-
-  assert.equal(response.status, 500);
-
-  const found = response.body.some(
-    (note) => note.content === createdContent
-  );
-
-  assert.equal(found, true);
+    assert.ok(
+        notes.some(note => note.content === 'Automated test note'),
+        'Created note should be present in the notes list'
+    );
 });
