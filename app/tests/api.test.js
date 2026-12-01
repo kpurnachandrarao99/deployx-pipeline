@@ -1,53 +1,53 @@
 
-const { test, before, after } = require("node:test");
-const assert = require("node:assert/strict");
-const request = require("supertest");
+const { beforeAll, afterAll, test, expect } = require('@jest/globals');
+const request = require('supertest');
 
-const { app, pool, initializeDatabase } = require("../server");
+// Use the local Docker PostgreSQL database by default.
+// GitHub Actions can override this environment variable.
+process.env.DATABASE_URL =
+    process.env.DATABASE_URL ||
+    'postgres://notesuser:notespassword@localhost:5432/notesdb';
 
-let server;
-let createdContent;
+const { app, pool, initializeDatabase } = require('../server');
 
-before(async () => {
-  // Create the notes table before running tests
-  await initializeDatabase();
+let createdNote;
 
-  // Start the test server
-  server = app.listen(0);
+beforeAll(async () => {
+    await initializeDatabase();
 });
 
-after(async () => {
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
-  }
-
-  await pool.end();
+afterAll(async () => {
+    await pool.end();
 });
 
-test("GET /health returns 500", async () => {
-  const response = await request(server).get("/health");
+test('GET /health should return HTTP 200', async () => {
+    const response = await request(app).get('/health');
 
-  assert.equal(response.status, 500);
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ok');
 });
 
-test("POST /notes returns 201", async () => {
-  createdContent = "DeployX Week 3 test note";
+test('POST /notes should create a note', async () => {
+    const response = await request(app)
+        .post('/notes')
+        .send({ content: 'Automated Jest test note' });
 
-  const response = await request(server)
-    .post("/notes")
-    .send({ content: createdContent });
+    expect(response.status).toBe(201);
+    expect(response.body.content).toBe('Automated Jest test note');
 
-  assert.equal(response.status, 201);
+    createdNote = response.body;
 });
 
-test("GET /notes returns the created note", async () => {
-  const response = await request(server).get("/notes");
+test('GET /notes should return the created note', async () => {
+    const response = await request(app).get('/notes');
 
-  assert.equal(response.status, 500);
-
-  const found = response.body.some(
-    (note) => note.content === createdContent
-  );
-
-  assert.equal(found, true);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                id: createdNote.id,
+                content: createdNote.content
+            })
+        ])
+    );
 });

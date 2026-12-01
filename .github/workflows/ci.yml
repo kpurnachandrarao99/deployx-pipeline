@@ -1,17 +1,13 @@
 
-name: DeployX CI
+name: CI
 
 on:
   push:
     branches:
-      - main
+      - "**"
   pull_request:
     branches:
-      - main
-
-permissions:
-  contents: read
-  packages: write
+      - "**"
 
 jobs:
   test:
@@ -20,7 +16,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: notesuser
           POSTGRES_PASSWORD: notespassword
@@ -29,64 +25,60 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U notesuser -d notesdb"
-          --health-interval 10s
+          --health-interval 5s
           --health-timeout 5s
           --health-retries 5
 
     env:
       DATABASE_URL: postgres://notesuser:notespassword@localhost:5432/notesdb
 
-    defaults:
-      run:
-        working-directory: app
-
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.2.2
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4.4.0
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       - name: Install dependencies
+        working-directory: app
         run: npm ci
 
       - name: Run ESLint
+        working-directory: app
         run: npm run lint
 
-      - name: Run tests
+      - name: Run Jest tests
+        working-directory: app
         run: npm test
 
   build-and-push:
-    name: Build and Push Docker Image
-    runs-on: ubuntu-latest
+    name: Build and push Docker image
     needs: test
-
-    permissions:
-      contents: read
-      packages: write
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.2.2
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v3.10.0
 
-      - name: Log in to GitHub Container Registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v3
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3.4.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and Push Docker Image
-        uses: docker/build-push-action@v6
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6.18.0
         with:
           context: ./app
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: ghcr.io/${{ github.repository }}:latest
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/deployx-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/deployx-api:${{ github.sha }}
