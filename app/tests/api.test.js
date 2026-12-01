@@ -23,7 +23,7 @@ afterAll(async () => {
 test('GET /health should return HTTP 200', async () => {
     const response = await request(app).get('/health');
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(200);
     expect(response.body.status).toBe('ok');
 });
 
