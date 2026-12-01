@@ -1,42 +1,53 @@
 
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { beforeAll, afterAll, test, expect } = require('@jest/globals');
+const request = require('supertest');
 
-const API_URL = 'http://localhost:3000';
+// Use the local Docker PostgreSQL database by default.
+// GitHub Actions can override this environment variable.
+process.env.DATABASE_URL =
+    process.env.DATABASE_URL ||
+    'postgres://notesuser:notespassword@localhost:5432/notesdb';
+
+const { app, pool, initializeDatabase } = require('../server');
 
 let createdNote;
 
-test('GET /health should return HTTP 200', async () => {
-    const response = await fetch(`${API_URL}/health`);
+beforeAll(async () => {
+    await initializeDatabase();
+});
 
-    assert.strictEqual(response.status, 200);
+afterAll(async () => {
+    await pool.end();
+});
+
+test('GET /health should return HTTP 200', async () => {
+    const response = await request(app).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ok');
 });
 
 test('POST /notes should create a note', async () => {
-    const response = await fetch(`${API_URL}/notes`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            content: 'Automated test note'
-        })
-    });
+    const response = await request(app)
+        .post('/notes')
+        .send({ content: 'Automated Jest test note' });
 
-    assert.strictEqual(response.status, 201);
+    expect(response.status).toBe(201);
+    expect(response.body.content).toBe('Automated Jest test note');
 
-    createdNote = await response.json();
+    createdNote = response.body;
 });
 
 test('GET /notes should return the created note', async () => {
-    const response = await fetch(`${API_URL}/notes`);
+    const response = await request(app).get('/notes');
 
-    assert.strictEqual(response.status, 200);
-
-    const notes = await response.json();
-
-    assert.ok(
-        notes.some(note => note.content === 'Automated test note'),
-        'Created note should be present in the notes list'
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(
+        expect.arrayContaining([
+            expect.objectContaining({
+                id: createdNote.id,
+                content: createdNote.content
+            })
+        ])
     );
 });
