@@ -78,3 +78,9 @@ if (require.main === module) {
 
 // Export app and database functions
 module.exports = { app, pool, initializeDatabase };
+
+app.get('/version', (req, res) => {
+  res.json({
+    version: '1.1'
+  });
+});
