@@ -1,7 +1,8 @@
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: api
+  name: notes-api
   namespace: deployx
 spec:
   replicas: 3
@@ -12,26 +13,26 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      app: api
+      app: notes-api
   template:
     metadata:
       labels:
-        app: api
+        app: notes-api
     spec:
       containers:
-        - name: api
-          image: deployx/deployx-api:a8c1adc78d523f2287f0a954bfabd2aca6e9e2a5
+        - name: notes-api
+          image: deployx/deployx-api:5fb28b818ecbeb493361f5c2a8f243ae46d22707
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
           envFrom:
             - configMapRef:
-                name: api-config
+                name: deployx-config
           env:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: db-credentials
+                  name: deployx-db-secret
                   key: DATABASE_URL
           readinessProbe:
             httpGet:
@@ -45,21 +46,18 @@ spec:
               port: 3000
             initialDelaySeconds: 15
             periodSeconds: 20
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: api
+  name: notes-api
   namespace: deployx
 spec:
   type: NodePort
   selector:
-    app: api
+    app: notes-api
   ports:
-    - port: 3000
+    - name: http
+      port: 3000
       targetPort: 3000
       nodePort: 30080

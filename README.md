@@ -1,14 +1,22 @@
-![CI](https://github.com/kpurnachandrarao99/deployx-pipeline/actions/workflows/ci.yml/badge.svg)
-
-# DeployX – Week 3: CI/CD Pipeline
+# DeployX – Week 4: Kubernetes Deployment
 
 ## 1. Project Introduction
 
-DeployX is a containerized Notes API application developed using Node.js, Express.js, PostgreSQL, and Docker.
+DeployX is a containerized Notes API application developed using Node.js, Express.js, PostgreSQL, Docker, and Kubernetes.
 
-The application allows users to create and retrieve notes through REST API endpoints. PostgreSQL stores the notes permanently, while Docker Compose manages the API and database services.
+The application allows users to create and retrieve notes through REST API endpoints. PostgreSQL stores notes persistently.
 
-GitHub Actions automates code quality checks, API testing, Docker image building, and publishing images to Docker Hub.
+The project demonstrates:
+
+- Docker containerization.
+- PostgreSQL database integration.
+- Automated testing using Jest and Supertest.
+- Code quality checks using ESLint.
+- CI/CD automation using GitHub Actions.
+- Docker image publishing to Docker Hub.
+- Kubernetes deployment and scaling.
+- Self-healing and database persistence.
+- Rolling updates and rollback.
 
 ## 2. Technologies Used
 
@@ -17,6 +25,9 @@ GitHub Actions automates code quality checks, API testing, Docker image building
 - PostgreSQL 16
 - Docker
 - Docker Compose
+- Kubernetes
+- Kind
+- kubectl
 - Jest
 - Supertest
 - ESLint
@@ -26,72 +37,94 @@ GitHub Actions automates code quality checks, API testing, Docker image building
 
 ## 3. Project Architecture
 
-```text
-Developer / GitHub
-        |
-        v
- GitHub Actions CI/CD
-        |
-        v
-   ESLint and Jest
-        |
-        v
-   Test Successful?
-        |
-        v
- Docker Build and Push
-        |
-        v
-     Docker Hub
-        |
-        v
-   deployx-api image
-```
-
-Application architecture:
+### CI/CD Architecture
 
 ```text
-Laptop / Host Machine
-        |
-        | localhost:3000
-        v
-    Notes API
-  Node.js / Express
-        |
-        | DATABASE_URL
-        v
-   PostgreSQL
-    db:5432
-        |
-        v
-  Named Volume
-  postgres_data
+Developer
+    |
+    v
+GitHub Repository
+    |
+    v
+GitHub Actions
+    |
+    +---- ESLint
+    |
+    +---- Jest Tests
+    |
+    v
+Docker Build and Push
+    |
+    v
+Docker Hub
+    |
+    v
+SHA-tagged Docker Images
 ```
 
-## 4. How to Run the Application
+### Kubernetes Architecture
 
-### Step 1: Open the project directory
+```text
+Developer / Laptop
+       |
+       v
+GitHub Repository
+       |
+       v
+GitHub Actions CI/CD
+       |
+       v
+Docker Hub
+       |
+       v
+Kind Kubernetes Cluster
+       |
+       +---- Notes API Service
+       |           |
+       |           v
+       |      Notes API Deployment
+       |           |
+       |       3 API Pods
+       |           |
+       |           v
+       |      PostgreSQL Service
+       |           |
+       |           v
+       |      PostgreSQL Deployment
+       |           |
+       |           v
+       |      Persistent Volume Claim
+       |
+       v
+Laptop API Access
+localhost:8080
+```
 
-```powershell
-cd D:\Codgen-Deploy-X-Project\deployx-pipeline
+## 4. How to Run the Application Using Docker Compose
+
+### Step 1: Clone the repository
+
+```bash
+git clone https://github.com/kpurnachandrarao99/deployx-pipeline.git
+cd deployx-pipeline
 ```
 
 ### Step 2: Build and start containers
 
-```powershell
+```bash
 docker compose up --build -d
 ```
 
 ### Step 3: Verify containers
 
-```powershell
+```bash
 docker compose ps
 ```
 
 ### Step 4: Check API health
 
-```powershell
-curl.exe http://localhost:3000/health
+```bash
+curl http://localhost:3000/health
 ```
 
 Expected response:
@@ -102,226 +135,314 @@ Expected response:
 
 ### Step 5: Create a note
 
-```powershell
-curl.exe -X POST http://localhost:3000/notes -H "Content-Type: application/json" -d '{"content":"DeployX test note"}'
+```bash
+curl -X POST http://localhost:3000/notes \
+  -H "Content-Type: application/json" \
+  -d '{"content":"DeployX test note"}'
 ```
 
 ### Step 6: Retrieve notes
 
-```powershell
-curl.exe http://localhost:3000/notes
+```bash
+curl http://localhost:3000/notes
 ```
 
-## 5. How to Run ESLint
+## 5. ESLint and Automated Tests
 
-ESLint checks JavaScript code for coding errors and quality issues.
+### Run ESLint
 
-Open the application directory:
-
-```powershell
+```bash
 cd app
-```
-
-Install dependencies:
-
-```powershell
 npm ci
-```
-
-Run ESLint:
-
-```powershell
 npm run lint
 ```
 
-A successful execution indicates that ESLint found no linting errors.
+### Run Jest tests
 
-## 6. How to Run Tests
+Start PostgreSQL:
 
-The project uses Jest and Supertest to test API endpoints.
-
-Make sure the PostgreSQL database is running through Docker Compose before running the tests.
-
-From the project root:
-
-```powershell
+```bash
 docker compose up -d db
 ```
 
-Open the application directory:
+From the application directory:
 
-```powershell
-cd app
-```
-
-Run the tests:
-
-```powershell
+```bash
 npm test
 ```
 
-The automated tests verify:
+The tests verify the API health endpoint, note creation, and note retrieval.
 
-1. GET /health returns HTTP 200.
-2. POST /notes creates a new note.
-3. GET /notes retrieves the created note.
+## 6. CI/CD Pipeline
 
-A successful test run confirms that the API endpoints work as expected.
-
-## 7. How the CI/CD Pipeline Works
-
-The project uses GitHub Actions to automate continuous integration and continuous delivery.
-
-The workflow is defined in:
+The GitHub Actions workflow is defined in:
 
 `.github/workflows/ci.yml`
 
-The pipeline contains two main jobs:
-
-1. Test
-2. Build and push Docker image
-
-The build-and-push job runs only after the test job succeeds.
+The pipeline contains two main jobs.
 
 ### Job 1: Test
 
-The Test job runs on an Ubuntu GitHub Actions runner.
-
-It performs the following steps:
-
-1. Checks out the repository.
-2. Sets up Node.js 22.
-3. Starts a PostgreSQL 16 service.
-4. Installs application dependencies using `npm ci`.
-5. Runs ESLint using `npm run lint`.
-6. Runs Jest tests using `npm test`.
-
-If any test or lint command fails, the job fails.
+- Checks out the repository.
+- Sets up Node.js 22.
+- Starts PostgreSQL 16.
+- Installs dependencies using npm ci.
+- Runs ESLint.
+- Runs Jest tests.
 
 ### Job 2: Build and Push Docker Image
 
-The Build and Push Docker Image job runs only after the Test job succeeds.
+This job runs after successful tests.
 
-It performs the following steps:
+- Checks out the repository.
+- Sets up Docker Buildx.
+- Logs in to Docker Hub using GitHub repository secrets.
+- Builds the Docker image.
+- Pushes the image to Docker Hub.
 
-1. Checks out the repository.
-2. Sets up Docker Buildx.
-3. Logs in to Docker Hub using GitHub repository secrets.
-4. Builds the Docker image using the application Dockerfile.
-5. Pushes the image to Docker Hub.
-
-Docker image tags:
-
-- `latest`
-- Commit SHA
-
-Example:
-
-```text
-kpurnachandrarao99/deployx-api:latest
-kpurnachandrarao99/deployx-api:<commit-sha>
-```
-
-## 8. Workflow Triggers
-
-The GitHub Actions workflow is triggered by:
-
-### Push event
-
-Whenever code is pushed to a branch, the workflow starts.
-
-The Test job runs first. If it succeeds, the Docker image build-and-push job runs.
-
-### Pull request event
-
-Whenever a pull request is opened or updated, the workflow runs.
-
-The Test job checks the code. The Docker build-and-push job is skipped for pull request events.
-
-These triggers help identify errors before merging code into the main branch.
-
-## 9. Required GitHub Secrets
-
-The following repository secrets are required for Docker Hub authentication:
-
-| Secret name | Purpose |
-|---|---|
-| `DOCKERHUB_USERNAME` | Docker Hub username |
-| `DOCKERHUB_TOKEN` | Docker Hub access token |
-
-These secrets are configured under:
-
-GitHub Repository → Settings → Secrets and variables → Actions.
-
-Secret values are not stored directly in the workflow file.
-
-## 10. Why Commit-SHA Image Tagging Is Used
-
-The Docker image is published with two tags:
+The Docker image is tagged with:
 
 - `latest`
 - Git commit SHA
 
-The `latest` tag identifies the most recently published image.
+### Required GitHub Secrets
 
-The commit-SHA tag identifies the exact source-code version used to build the image.
+| Secret | Purpose |
+|---|---|
+| DOCKERHUB_USERNAME | Docker Hub username |
+| DOCKERHUB_TOKEN | Docker Hub access token |
 
-Benefits:
+These secrets are configured under GitHub Repository Settings → Secrets and variables → Actions.
 
-1. Identifies the exact version of the application.
-2. Helps track which source commit produced an image.
-3. Makes it easier to roll back to an earlier image.
-4. Supports reproducible deployment and debugging.
-5. Prevents confusion between different builds.
+## 7. Docker Hub Images and SHA Tags
 
-## 11. Docker Hub
+Docker Hub repository:
 
-Docker images are published to:
+https://hub.docker.com/r/deployx/deployx-api
 
-https://hub.docker.com/r/kpurnachandrarao99/deployx-api
+Images use commit SHA tags to identify specific application versions.
 
-Image tags include `latest` and individual commit SHA versions.
+### v1 Image
 
-## 12. Git Release
+```text
+deployx/deployx-api:<VERIFIED_V1_SHA>
+```
+
+Replace the placeholder with the actual Week 3 image SHA.
+
+### v2 Image
+
+```text
+deployx/deployx-api:5fb28b818ecbeb493361f5c2a8f243ae46d22707
+```
+
+The v2 image includes the API version endpoint.
+
+SHA-based image tagging makes it easier to identify application versions, reproduce deployments, and roll back to previous releases.
+
+## 8. Kubernetes Deployment
+
+The project uses Kind to run a local Kubernetes cluster.
+
+### Step 1: Create the Kind cluster
+
+```bash
+kind create cluster --name deployx --config kind-config.yaml
+```
+
+### Step 2: Create the namespace
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+```
+
+### Step 3: Create the ConfigMap
+
+```bash
+kubectl apply -f k8s/configmap.yaml
+```
+
+### Step 4: Create the database Secret
+
+Create the Secret using the database credentials configured for the project.
+
+```bash
+kubectl create secret generic deployx-db-secret -n deployx \
+  --from-literal=POSTGRES_USER=YOUR_DB_USER \
+  --from-literal=POSTGRES_PASSWORD=YOUR_DB_PASSWORD \
+  --from-literal=DATABASE_URL=postgres://YOUR_DB_USER:YOUR_DB_PASSWORD@db:5432/notesdb
+```
+
+Replace the example values with matching database credentials. Never commit actual passwords or tokens to GitHub.
+
+### Step 5: Deploy PostgreSQL
+
+```bash
+kubectl apply -f k8s/postgres.yaml
+kubectl rollout status deployment/postgres -n deployx
+```
+
+### Step 6: Deploy Notes API
+
+```bash
+kubectl apply -f k8s/api.yaml
+kubectl rollout status deployment/notes-api -n deployx
+```
+
+### Step 7: Verify Kubernetes resources
+
+```bash
+kubectl get all -n deployx
+kubectl get pvc -n deployx
+```
+
+### Step 8: Test the API
+
+```bash
+curl http://localhost:8080/health
+curl http://localhost:8080/notes
+```
+
+The Kind cluster configuration maps the host port to the Kubernetes NodePort.
+
+## 9. Kubernetes Manifest Explanation
+
+| Manifest | Purpose |
+|---|---|
+| `k8s/namespace.yaml` | Creates the deployx namespace |
+| `k8s/configmap.yaml` | Stores non-sensitive application configuration |
+| `k8s/postgres.yaml` | Creates PostgreSQL Deployment, Service and PVC |
+| `k8s/api.yaml` | Creates Notes API Deployment and NodePort Service |
+| `k8s/examples/secret.example.yaml` | Provides an example Secret configuration using placeholder values |
+| `kind-config.yaml` | Configures the local Kind cluster and port mapping |
+
+### API Deployment
+
+The Notes API Deployment uses three replicas.
+
+The rolling update strategy is configured with:
+
+- maxSurge: 1
+- maxUnavailable: 0
+
+Readiness and liveness probes monitor application availability and health.
+
+### PostgreSQL Deployment
+
+PostgreSQL uses a Persistent Volume Claim to preserve database data when its pod is recreated.
+
+## 10. Self-Healing and Database Persistence
+
+### Q1: Who replaced the API pod, and how many replicas did you have?
+
+The Kubernetes Deployment controller uses a ReplicaSet to maintain the desired number of pods. When one API pod was deleted, the ReplicaSet automatically created a replacement pod.
+
+We configured three API replicas, and Kubernetes maintained the desired count of three.
+
+### Q2: Why did your notes survive deleting the database pod?
+
+PostgreSQL data was stored using a Persistent Volume Claim (PVC) connected to persistent storage.
+
+When the PostgreSQL pod was deleted, Kubernetes recreated the pod and attached the same persistent storage. Therefore, previously stored notes remained available.
+
+## 11. Failed Release and Rollback
+
+### Q3: Why did users keep getting HTTP 200 during the bad rollout?
+
+The previously running API pods remained healthy while the new pods failed to pull the invalid Docker image.
+
+Kubernetes readiness probes prevented unavailable pods from receiving Service traffic. The rolling update strategy with maxUnavailable set to zero helped preserve the existing available replicas.
+
+Therefore, requests continued reaching healthy API pods.
+
+### Q4: What is the difference between readiness and liveness probes? Why is a database-dependent liveness probe risky?
+
+**Readiness probe:**
+
+Checks whether the application is ready to receive traffic. When the probe fails, Kubernetes removes the pod from the Service endpoints until it becomes ready again.
+
+**Liveness probe:**
+
+Checks whether the application is healthy enough to continue running. If it fails repeatedly, Kubernetes restarts the container.
+
+A database-dependent liveness probe is risky because a temporary database outage could cause Kubernetes to repeatedly restart otherwise healthy API containers. This can make recovery more difficult.
+
+## 12. What I Would Improve
+
+1. **Database backups:** Implement automated PostgreSQL backups and recovery procedures to protect important application data.
+
+2. **HTTPS and Ingress:** Configure an Ingress controller with TLS to provide secure external API access.
+
+3. **Automated Kubernetes deployment:** Extend GitHub Actions to automatically deploy new SHA-tagged Docker images after successful testing, with deployment verification and rollback.
+
+## 13. Deployment and Rollback Evidence
+
+The following evidence is collected for the Week 4 Kubernetes deployment:
+
+- Three Notes API replicas running successfully.
+- PostgreSQL pod running successfully.
+- Persistent Volume Claim showing Bound status.
+- API health endpoint returning HTTP 200.
+- API pod self-healing tested by deleting an API pod.
+- Database persistence tested after deleting the PostgreSQL pod.
+- Rolling update demonstrated.
+- Invalid Docker image release investigated.
+- Rollback performed using Kubernetes rollout undo.
+
+### Screenshot Evidence
+
+The screenshot of the Kubernetes resources is saved at:
+
+```text
+evidence/week-4-kubectl-get-all.png
+```
+
+### Screen Recording Evidence
+
+The screen recording demonstrates:
+
+- Zero-downtime update.
+- Failed image release.
+- Kubernetes rollback.
+- Successful API health check.
+
+Recording link: ADD_YOUR_RECORDING_LINK
+
+## 14. Git Release Tag
 
 Week 3 release tag:
 
-`v1.0.0`
-
-The release tag identifies the completed Week 3 CI/CD project version.
-
-## 13. Debugging Commands
-
-Check container status:
-
-```powershell
-docker compose ps
+```text
+v1.0.0
 ```
 
-View API logs:
+Week 4 release tag:
 
-```powershell
-docker compose logs api
+```text
+week-4
 ```
 
-View database logs:
+Create and push the Week 4 tag:
 
-```powershell
-docker compose logs db
+```bash
+git tag week-4
+git push --tags
 ```
 
-Check database notes:
+## 15. GitHub Repository
 
-```powershell
-docker compose exec db psql -U notesuser -d notesdb -c "SELECT * FROM notes;"
-```
+Repository:
 
-## 14. Conclusion
+https://github.com/kpurnachandrarao99/deployx-pipeline
 
-The DeployX project demonstrates containerization, PostgreSQL database integration, automated API testing, code quality checking, and CI/CD automation.
+Docker Hub:
 
-GitHub Actions automatically tests the application and publishes Docker images to Docker Hub when code is pushed successfully.
+https://hub.docker.com/r/deployx/deployx-api
 
-The project demonstrates a basic automated software development and delivery workflow using modern DevOps tools.
+## 16. Conclusion
 
-**End of DeployX Week 3 README.**
+DeployX demonstrates a basic DevOps workflow involving application development, containerization, automated testing, CI/CD, Docker image publishing, and Kubernetes deployment.
+
+The Week 4 project demonstrates Kubernetes deployment management, application scaling, self-healing, persistent database storage, rolling updates, and rollback.
+
+This project provides practical experience with container orchestration and automated software delivery.

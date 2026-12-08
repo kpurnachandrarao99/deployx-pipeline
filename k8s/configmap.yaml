@@ -1,9 +1,11 @@
+
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: api-config
+  name: deployx-config
   namespace: deployx
 data:
-  PORT: "3000"
-  POSTGRES_DB: "notesdb"
-  POSTGRES_USER: "notesuser"
+  DB_HOST: "db"
+  DB_PORT: "5432"
+  DB_NAME: "notesdb"
+  NODE_ENV: "production"
